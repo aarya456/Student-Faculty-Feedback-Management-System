@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Feedback System - Login</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="bg-gradient">
+    <div class="login-container">
+        <div class="login-form">
+            <h2>Welcome Back</h2>
+            <div id="error-banner" style="display:none;margin-bottom:1rem;padding:1rem;border-radius:0.5rem;background:#ffe9e6;color:#7a1f15;border:2px solid #ff4444;font-weight:600;text-align:center;font-size:1rem;"></div>
+            <div id="success-banner" style="display:none;margin-bottom:1rem;padding:1rem;border-radius:0.5rem;background:#e6ffe9;color:#157a1f;border:2px solid #157a1f;font-weight:600;text-align:center;font-size:1rem;"></div>
+            <!-- Registration success modal -->
+            <div id="regSuccessModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); align-items:center; justify-content:center;">
+                <div style="background:#fff; padding:1.25rem; width:90%; max-width:420px; border-radius:8px; box-shadow:0 6px 30px rgba(0,0,0,0.2); text-align:center; margin:auto;">
+                    <h3 id="regModalTitle">Registration Successful</h3>
+                    <p id="regModalBody">You have registered successfully. You can now login using your credentials.</p>
+                    <div style="margin-top:1rem; display:flex; gap:0.5rem; justify-content:center;">
+                        <button id="regModalOk" class="btn btn-primary">OK</button>
+                    </div>
+                </div>
+            </div>
+            <form action="php/login.php" method="POST" id="mainForm">
+                <!-- Hidden field to carry usertype during registration (select will be disabled while registering) -->
+                <input type="hidden" name="usertype" id="regUsertype" value="">
+                <div class="form-group">
+                    <label for="usertype">Login As</label>
+                    <select name="usertype_select" id="usertype" required>
+                        <option value="">Select Role</option>
+                        <option value="admin">Administrator</option>
+                        <option value="faculty">Faculty</option>
+                        <option value="student">Student</option>
+                    </select>
+                    <div id="roleDisplay" style="display:none;margin-top:.5rem; font-weight:600;">Role: <span id="roleLabel"></span></div>
+                </div>
+                <!-- Login Form -->
+                <div id="loginFields">
+                    <div class="form-group">
+                        <label for="username">Username or Email</label>
+                        <input type="text" name="username" id="username" required placeholder="Enter your username or email">
+                    </div>
+                    <div class="form-group">
+                        <label for="password">Password</label>
+                        <input type="password" name="password" id="password" required placeholder="Enter your password">
+                    </div>
+                </div>
+                
+                <!-- Registration Form (initially hidden) -->
+                <div id="registerFields" style="display: none;">
+                    <div class="form-group">
+                        <label for="regUsername">Choose Username</label>
+                        <input type="text" name="regUsername" id="regUsername" placeholder="Choose a username">
+                    </div>
+                    <div class="form-group">
+                        <label for="regPassword">Choose Password</label>
+                        <input type="password" name="regPassword" id="regPassword" placeholder="Choose a password">
+                    </div>
+                    <div class="form-group">
+                        <label for="regEmail">Email</label>
+                        <input type="email" name="regEmail" id="regEmail" placeholder="Enter your email">
+                    </div>
+                    <!-- Student-specific fields -->
+                    <div id="studentRegFields" style="display: none;">
+                        <div class="form-group">
+                            <label for="rollno">Roll Number</label>
+                            <input type="text" name="rollno" id="rollno" placeholder="Enter your roll number">
+                        </div>
+                        <div class="form-group">
+                            <label for="division">Division</label>
+                            <select name="division" id="division">
+                                <option value="">Select Division</option>
+                                <option value="1">A</option>
+                                <option value="2">B</option>
+                                <option value="3">C</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary" id="submitBtn" style="width: 100%;">
+                    <i class="fas fa-sign-in-alt"></i>
+                    <span id="btnText">Login</span>
+                </button>
+
+                <!-- Registration option for faculty/student (moved below button per request) -->
+                <div id="registerOption" style="display: none; text-align: center; margin: 1rem 0;">
+                    <a href="#" id="showRegisterBtn" style="color: #007bff; text-decoration: none;">New user? Register</a>
+                </div>
+
+                <!-- Back to Login link (shown during registration) -->
+                <div id="backToLogin" style="display: none; text-align: center; margin-top: 1rem;">
+                    <a href="#" style="color: #007bff; text-decoration: none;">Back to Login</a>
+                </div>
+            </form>
+        </div>
+    </div>
+    <script>
+    (function(){
+        const params = new URLSearchParams(window.location.search);
+        const errorBanner = document.getElementById('error-banner');
+        const successBanner = document.getElementById('success-banner');
+        const form = document.getElementById('mainForm');
+        const userTypeSelect = document.getElementById('usertype');
+        const submitBtn = document.getElementById('submitBtn');
+        const btnText = document.getElementById('btnText');
+        const loginFields = document.getElementById('loginFields');
+        const registerFields = document.getElementById('registerFields');
+        const registerOption = document.getElementById('registerOption');
+        const showRegisterBtn = document.getElementById('showRegisterBtn');
+        const backToLogin = document.getElementById('backToLogin');
+        const studentRegFields = document.getElementById('studentRegFields');
+
+        let isRegistering = false;
+
+        // Show error banner
+        if (params.get('error') === '1') {
+            errorBanner.textContent = 'Invalid username or password. Please try again.';
+            errorBanner.style.display = 'block';
+        } else if (params.get('error') === '2') {
+            errorBanner.textContent = 'Please fill in all fields before proceeding.';
+            errorBanner.style.display = 'block';
+        } else if (params.get('error') === 'reg_failed') {
+            const msg = params.get('msg');
+            let errorText = 'Registration failed. ';
+            if (msg === 'email_not_found') {
+                errorText = 'This email is not present in faculty records. Please contact admin.';
+            } else if (msg === 'email_registered') {
+                errorText = 'This email already has an account. Please login.';
+            } else if (msg === 'username_taken') {
+                errorText = 'This username is already taken. Please choose another.';
+            } else if (msg === 'invalid_email') {
+                errorText = 'Email must be an @isquareit.edu.in address.';
+            } else {
+                errorText += (msg || 'Please try again.');
+            }
+            errorBanner.textContent = errorText;
+            errorBanner.style.display = 'block';
+        }
+
+        // Show success banner for registration
+        if (params.get('registered') === '1') {
+            // Always show the green success banner
+            successBanner.textContent = 'Registration successful! You can now login with your credentials.';
+            successBanner.style.display = 'block';
+
+            // If role and user are provided, prefill login and lock role selection
+            const regRole = params.get('role');
+            const regUser = params.get('user');
+            if (regRole) {
+                // set role display and hidden input
+                document.getElementById('roleLabel').textContent = regRole.charAt(0).toUpperCase() + regRole.slice(1);
+                document.getElementById('roleDisplay').style.display = 'block';
+                
+                // Remove required attribute before hiding select
+                userTypeSelect.removeAttribute('required');
+                userTypeSelect.style.display = 'none';
+                
+                const regUsertype = document.getElementById('regUsertype');
+                regUsertype.value = regRole;
+            }
+
+            if (regUser) {
+                // prefill username in login field
+                try { document.getElementById('username').value = regUser; } catch(e){}
+            }
+
+            // focus username for quicker login
+            const uname = document.getElementById('username'); if (uname) uname.focus();
+
+            // remove query params from URL so banner doesn't reappear on refresh
+            if (window.history && window.history.replaceState) {
+                const url = new URL(window.location);
+                url.searchParams.delete('registered');
+                url.searchParams.delete('role');
+                url.searchParams.delete('user');
+                window.history.replaceState({}, document.title, url.pathname + url.search);
+            }
+        }
+
+        // Reset form state
+        function resetForm() {
+            form.reset();
+            // ensure role select is visible again for choosing
+            userTypeSelect.style.display = 'block';
+            // Add required attribute back when showing the select
+            userTypeSelect.setAttribute('required', 'required');
+            document.getElementById('roleDisplay').style.display = 'none';
+            document.getElementById('roleLabel').textContent = '';
+
+            loginFields.style.display = 'block';
+            registerFields.style.display = 'none';
+            registerOption.style.display = 'none';
+            backToLogin.style.display = 'none';
+            studentRegFields.style.display = 'none';
+            btnText.textContent = 'Login';
+            form.action = 'php/login.php';
+            isRegistering = false;
+            
+            // Re-enable HTML5 validation for login
+            form.removeAttribute('novalidate');
+            
+            // Reset button color to default
+            submitBtn.style.backgroundColor = '';
+            submitBtn.style.borderColor = '';
+            
+            // clear hidden usertype and type
+            const regUsertype = document.getElementById('regUsertype');
+            if (regUsertype) regUsertype.value = '';
+            
+            const regType = document.getElementById('regType');
+            if (regType) regType.remove();
+
+            // Reset required attributes
+            registerFields.querySelectorAll('input, select').forEach(input => input.removeAttribute('required'));
+            // Add required back to login fields
+            loginFields.querySelectorAll('input[type="text"], input[type="password"]').forEach(input => {
+                input.setAttribute('required', 'required');
+            });
+        }
+
+        // Handle usertype change: once chosen, hide the select and show a static role label
+        userTypeSelect.addEventListener('change', function() {
+            const selectedRole = this.value;
+            if (!selectedRole) return;
+
+            // set hidden usertype for submission
+            const regUsertype = document.getElementById('regUsertype');
+            regUsertype.value = selectedRole;
+
+            // show role label and hide the select so role is chosen only once
+            document.getElementById('roleLabel').textContent = selectedRole.charAt(0).toUpperCase() + selectedRole.slice(1);
+            document.getElementById('roleDisplay').style.display = 'block';
+            
+            // Remove required attribute before hiding to prevent validation errors
+            userTypeSelect.removeAttribute('required');
+            userTypeSelect.style.display = 'none';
+
+            // Show register option only for faculty/student
+            if (selectedRole === 'faculty' || selectedRole === 'student') {
+                registerOption.style.display = 'block';
+            } else {
+                registerOption.style.display = 'none';
+            }
+        });
+
+        // Show registration form
+        showRegisterBtn.addEventListener('click', function(e) {
+            e.preventDefault();
+            const selectedRole = userTypeSelect.value;
+            if (!selectedRole || (selectedRole !== 'faculty' && selectedRole !== 'student')) {
+                alert('Please select Faculty or Student role before registering.');
+                return;
+            }
+
+            isRegistering = true;
+            // while registering, keep role select hidden (role already stored in hidden input)
+            userTypeSelect.style.display = 'none';
+
+            // Remove required from login fields before hiding them to prevent validation errors
+            loginFields.querySelectorAll('input[required]').forEach(input => {
+                input.removeAttribute('required');
+            });
+
+            // Disable HTML5 validation for registration (we handle it manually)
+            form.setAttribute('novalidate', 'novalidate');
+
+            loginFields.style.display = 'none';
+            registerFields.style.display = 'block';
+            registerOption.style.display = 'none';
+            backToLogin.style.display = 'block';
+            btnText.textContent = 'Register';
+            // Make button orange for registration
+            submitBtn.style.backgroundColor = '#ff6a3d';
+            submitBtn.style.borderColor = '#ff6a3d';
+            
+            // Set form action and ensure type is passed
+            form.action = `php/register.php`;
+            
+            // Add or update hidden type field for POST
+            let typeInput = document.getElementById('regType');
+            if (!typeInput) {
+                typeInput = document.createElement('input');
+                typeInput.type = 'hidden';
+                typeInput.name = 'type';
+                typeInput.id = 'regType';
+                form.appendChild(typeInput);
+            }
+            typeInput.value = selectedRole;
+
+            // Show division field for students
+            if (selectedRole === 'student') {
+                studentRegFields.style.display = 'block';
+            } else {
+                studentRegFields.style.display = 'none';
+            }
+
+            // Make registration fields required
+            registerFields.querySelectorAll('input, select').forEach(input => {
+                // for student-specific inputs, require only if role is student
+                if (input.closest('#studentRegFields')) {
+                    input.required = (selectedRole === 'student');
+                } else {
+                    input.required = true;
+                }
+            });
+        });
+
+        // Back to login
+        backToLogin.querySelector('a').addEventListener('click', function(e) {
+            e.preventDefault();
+            // re-enable role selection and clear hidden usertype
+            const regUsertype = document.getElementById('regUsertype');
+            regUsertype.value = '';
+            userTypeSelect.disabled = false;
+            resetForm();
+        });
+
+        // prevent submitting without selecting role; if registering, verify email against admin records first
+        form.addEventListener('submit', async function(e){
+            // For login, get role from select or hidden field
+            let role = document.getElementById('regUsertype').value || userTypeSelect.value;
+            
+            // If role is selected but hidden field not set, set it now
+            if (userTypeSelect.value && !document.getElementById('regUsertype').value) {
+                document.getElementById('regUsertype').value = userTypeSelect.value;
+                role = userTypeSelect.value;
+            }
+            
+            if (!role) {
+                e.preventDefault();
+                alert('Please select a role to continue.');
+                return;
+            }
+            
+            // Ensure hidden usertype field is always set before login submission
+            if (!isRegistering) {
+                // For login, make sure usertype is set from select dropdown or hidden field
+                const regUsertypeField = document.getElementById('regUsertype');
+                if (regUsertypeField) {
+                    // Get role from visible select if available, otherwise use hidden field
+                    regUsertypeField.value = userTypeSelect.value || regUsertypeField.value || role;
+                }
+                
+                // Remove required from hidden select if it's hidden (prevents validation error)
+                if (userTypeSelect.style.display === 'none') {
+                    userTypeSelect.removeAttribute('required');
+                }
+                
+                // Also ensure form can submit normally (don't prevent default for login)
+                return; // Allow form to submit normally
+            }
+
+            // If user is registering, perform server-side existence check before submitting
+            if (isRegistering) {
+                e.preventDefault();
+                submitBtn.disabled = true;
+                const chosenRole = role;
+                
+                // Hide previous messages
+                errorBanner.style.display = 'none';
+                successBanner.style.display = 'none';
+
+                try {
+                    // First check if email exists in records
+                    let emailValid = false;
+                    if (chosenRole === 'faculty') {
+                        const email = document.getElementById('regEmail').value;
+                        if (!email) {
+                            errorBanner.textContent = 'Invalid Registration: Please enter your email address.';
+                            errorBanner.style.display = 'block';
+                            errorBanner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                            submitBtn.disabled = false;
+                            return;
+                        }
+                        const fd = new FormData();
+                        fd.append('action', 'check_email');
+                        fd.append('email', email);
+                        const res = await fetch('php/add_faculty.php', { method: 'POST', body: fd });
+                        const data = await res.json();
+                        if (!data.exists) {
+                            errorBanner.textContent = 'Invalid Registration: This email is not present in faculty records. Please contact admin.';
+                            errorBanner.style.display = 'block';
+                            errorBanner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                            submitBtn.disabled = false;
+                            return;
+                        }
+                        if (data.hasAccount) {
+                            errorBanner.textContent = 'Invalid Registration: This email already has an account. Please login.';
+                            errorBanner.style.display = 'block';
+                            errorBanner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                            submitBtn.disabled = false;
+                            return;
+                        }
+                        emailValid = true;
+                    } else if (chosenRole === 'student') {
+                        const email = document.getElementById('regEmail').value;
+                        const rollno = document.getElementById('rollno').value;
+                        const division = document.getElementById('division').value;
+                        if (!email || !rollno || !division) {
+                            errorBanner.textContent = 'Invalid Registration: Please fill in all required fields.';
+                            errorBanner.style.display = 'block';
+                            errorBanner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                            submitBtn.disabled = false;
+                            return;
+                        }
+                        const fd = new FormData();
+                        fd.append('action', 'check_student');
+                        fd.append('email', email);
+                        fd.append('rollno', rollno);
+                        fd.append('division', division);
+                        const res = await fetch('php/add_student.php', { method: 'POST', body: fd });
+                        const data = await res.json();
+                        if (!data.exists) {
+                            errorBanner.textContent = 'Invalid Registration: This student record is not present. Please contact admin.';
+                            errorBanner.style.display = 'block';
+                            errorBanner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                            submitBtn.disabled = false;
+                            return;
+                        }
+                        if (data.hasAccount) {
+                            errorBanner.textContent = 'Invalid Registration: This email already has an account. Please login.';
+                            errorBanner.style.display = 'block';
+                            errorBanner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                            submitBtn.disabled = false;
+                            return;
+                        }
+                        emailValid = true;
+                    } else {
+                        errorBanner.textContent = 'Invalid Registration: Registration is not available for this role.';
+                        errorBanner.style.display = 'block';
+                        errorBanner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                        submitBtn.disabled = false;
+                        return;
+                    }
+
+                    // If email is valid, proceed with registration via AJAX
+                    if (emailValid) {
+                        // Get form values before creating FormData
+                        const email = document.getElementById('regEmail').value;
+                        const username = document.getElementById('regUsername').value;
+                        const password = document.getElementById('regPassword').value;
+                        
+                        // Validate all fields are filled
+                        if (!email || !username || !password) {
+                            errorBanner.textContent = 'Invalid Registration: Please fill in all fields (Email, Username, and Password).';
+                            errorBanner.style.display = 'block';
+                            errorBanner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                            submitBtn.disabled = false;
+                            return;
+                        }
+                        
+                        // For students, also validate rollno and division
+                        if (chosenRole === 'student') {
+                            const rollno = document.getElementById('rollno').value;
+                            const division = document.getElementById('division').value;
+                            if (!rollno || !division) {
+                                errorBanner.textContent = 'Invalid Registration: Please fill in all required fields (Email, Roll Number, Division, Username, and Password).';
+                                errorBanner.style.display = 'block';
+                                errorBanner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                                submitBtn.disabled = false;
+                                return;
+                            }
+                        }
+                        
+                        const regFormData = new FormData();
+                        regFormData.append('regEmail', email);
+                        regFormData.append('regUsername', username);
+                        regFormData.append('regPassword', password);
+                        regFormData.append('type', chosenRole);
+                        regFormData.append('ajax', '1'); // Mark as AJAX request
+                        
+                        // Add division and rollno for students
+                        if (chosenRole === 'student') {
+                            const rollno = document.getElementById('rollno').value;
+                            const division = document.getElementById('division').value;
+                            regFormData.append('rollno', rollno);
+                            regFormData.append('division', division);
+                        }
+                        
+                        const regRes = await fetch('php/register.php', {
+                            method: 'POST',
+                            body: regFormData
+                        });
+
+                        // Parse JSON response
+                        if (regRes.ok) {
+                            try {
+                                const data = await regRes.json();
+                                
+                                if (data.success) {
+                                    // Save username before resetting form
+                                    const registeredUsername = document.getElementById('regUsername').value;
+                                    
+                                    // Registration successful - show prominent success message
+                                    successBanner.textContent = '✓ Registration Successful! Your account has been created successfully. Enter your password below to login.';
+                                    successBanner.style.display = 'block';
+                                    successBanner.style.background = '#e6ffe9';
+                                    successBanner.style.color = '#157a1f';
+                                    successBanner.style.border = '2px solid #157a1f';
+                                    successBanner.style.fontWeight = '600';
+                                    successBanner.style.fontSize = '1rem';
+                                    successBanner.style.padding = '1rem';
+                                    successBanner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                                    
+                                    // Reset form and show login fields
+                                    registerFields.style.display = 'none';
+                                    loginFields.style.display = 'block';
+                                    backToLogin.style.display = 'none';
+                                    registerOption.style.display = 'block';
+                                    btnText.textContent = 'Login';
+                                    form.action = 'php/login.php';
+                                    isRegistering = false;
+                                    
+                                    // Re-enable HTML5 validation for login
+                                    form.removeAttribute('novalidate');
+                                    
+                                    // Remove required from registration fields and add back to login fields
+                                    registerFields.querySelectorAll('input, select').forEach(input => input.removeAttribute('required'));
+                                    loginFields.querySelectorAll('input[type="text"], input[type="password"]').forEach(input => {
+                                        input.setAttribute('required', 'required');
+                                    });
+                                    
+                                    submitBtn.disabled = false;
+                                    submitBtn.style.backgroundColor = '';
+                                    submitBtn.style.borderColor = '';
+                                    
+                                    // Set role for login BEFORE resetting form
+                                    const regUsertype = document.getElementById('regUsertype');
+                                    if (regUsertype) regUsertype.value = chosenRole;
+                                    
+                                    // Clear registration form (this won't clear the hidden regUsertype field)
+                                    form.reset();
+                                    
+                                    // Prefill username for login (after reset)
+                                    if (registeredUsername) {
+                                        document.getElementById('username').value = registeredUsername;
+                                    }
+                                    
+                                    // Ensure role is still set after reset
+                                    if (regUsertype) regUsertype.value = chosenRole;
+                                    
+                                    // Ensure role display is visible and select is hidden
+                                    if (chosenRole) {
+                                        document.getElementById('roleLabel').textContent = chosenRole.charAt(0).toUpperCase() + chosenRole.slice(1);
+                                        document.getElementById('roleDisplay').style.display = 'block';
+                                        userTypeSelect.style.display = 'none';
+                                        // Remove required from hidden select
+                                        userTypeSelect.removeAttribute('required');
+                                    }
+                                    
+                                    // Focus on password field for quick login
+                                    setTimeout(() => {
+                                        document.getElementById('password').focus();
+                                        // Verify username is still there
+                                        if (registeredUsername && document.getElementById('username').value !== registeredUsername) {
+                                            document.getElementById('username').value = registeredUsername;
+                                        }
+                                    }, 100);
+                                } else {
+                                    // Registration failed
+                                    const errorMsg = data.message || data.error || 'Registration failed. Please try again.';
+                                    errorBanner.textContent = 'Invalid Registration: ' + errorMsg;
+                                    errorBanner.style.display = 'block';
+                                    errorBanner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                                    submitBtn.disabled = false;
+                                    console.error('Registration failed:', data);
+                                }
+                            } catch (parseError) {
+                                console.error('Failed to parse response', parseError);
+                                errorBanner.textContent = 'Invalid Registration: Unable to process response. Please try again.';
+                                errorBanner.style.display = 'block';
+                                errorBanner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                                submitBtn.disabled = false;
+                            }
+                        } else {
+                            // HTTP error - try to get response text for details
+                            let errorText = '';
+                            try {
+                                errorText = await regRes.text();
+                                console.error('HTTP error:', regRes.status, errorText);
+                            } catch (e) {
+                                console.error('HTTP error:', regRes.status);
+                            }
+                            errorBanner.textContent = 'Invalid Registration: Server error (' + regRes.status + '). ' + (errorText ? errorText.substring(0, 100) : 'Please try again.');
+                            errorBanner.style.display = 'block';
+                            errorBanner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                            submitBtn.disabled = false;
+                        }
+                    }
+                } catch (err) {
+                    console.error('Registration error', err);
+                    errorBanner.textContent = 'Invalid Registration: Error verifying details. Please try again later.';
+                    errorBanner.style.display = 'block';
+                    errorBanner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    submitBtn.disabled = false;
+                }
+            }
+            // else: normal login submit allowed
+        });
+    })();
+    </script>
+</body>
+</html>
